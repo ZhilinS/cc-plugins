@@ -27,4 +27,4 @@ The new rules arrive as `rules.pending.md`, with `rules.dropped.md` listing what
 
 - **Where data goes.** pi-runner's work goes to opencode-go, as delegated. After every session that spawned `pi-runner`, a compacted transcript (up to 120 KB, the first 300 characters of every message and tool result) goes to Anthropic for reflection, on Opus (~80k input tokens per run). Sessions without `pi-runner` are not reflected.
 - **pi gets a shell.** `pi-runner` calls pi with write access, bash and web search. How far that reaches depends on your Claude Code permission mode.
-- `PI_RW=write` is set on every call for a pi extension that starts pi read-only; without that extension it does nothing.
+- Calls run `omp` (oh-my-pi) with `--auto-approve`: it needs `omp` on PATH and a working OpenCode Go login in omp's own config.
