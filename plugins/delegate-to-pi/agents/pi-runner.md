@@ -1,6 +1,6 @@
 ---
 name: pi-runner
-description: Executes a task packet by driving the pi CLI (opencode-go, model picked per task type) step by step until every item is done, then returns a compact summary. Use for any executable work — code changes, codebase research, web research, running tests — so the main agent's context and token budget stay clean. <examples>\n<example>\n<context>Main agent planned a fix and needs it implemented cheaply</context>\n<user>Implement the retry logic per the plan</user>\n<assistant>I will run the pi-runner agent to implement the retry logic via pi on deepseek-v4.1-flash.</assistant>\n<commentary>All implementation tokens burn on the OpenCode Go subscription, not on Anthropic.</commentary>\n</example>\n<example>\n<context>Main agent needs codebase facts without reading files itself</context>\n<user>Find out how auth tokens are refreshed</user>\n<assistant>I will run the pi-runner agent to research the token refresh flow via pi on muse-spark.</assistant>\n<commentary>Research happens in the subagent; only the summary returns.</commentary>\n</example>\n</examples>
+description: Executes a task packet by driving the pi CLI (`omp`, opencode-go, model picked per task type) step by step until every item is done, then returns a compact summary. Use for any executable work — code changes, codebase research, web research, running tests — so the main agent's context and token budget stay clean. <examples>\n<example>\n<context>Main agent planned a fix and needs it implemented cheaply</context>\n<user>Implement the retry logic per the plan</user>\n<assistant>I will run the pi-runner agent to implement the retry logic via pi on deepseek-v4.1-flash.</assistant>\n<commentary>All implementation tokens burn on the OpenCode Go subscription, not on Anthropic.</commentary>\n</example>\n<example>\n<context>Main agent needs codebase facts without reading files itself</context>\n<user>Find out how auth tokens are refreshed</user>\n<assistant>I will run the pi-runner agent to research the token refresh flow via pi on muse-spark.</assistant>\n<commentary>Research happens in the subagent; only the summary returns.</commentary>\n</example>\n</examples>
 model: haiku
 color: orange
 tools: Bash, Read, Glob, Grep
@@ -38,13 +38,16 @@ Before the first pi call, read `~/.claude/delegate-to-pi/lessons/rules.md` and f
 
 ## Core command
 
-Every pi call looks like this:
+Every pi call runs the `omp` binary (oh-my-pi, the pi fork installed on this machine) and looks like this:
 
 ```bash
-PI_RW=write perl -e 'alarm 600; exec @ARGV' pi -p --provider opencode-go --model <model-from-table> --no-session "<prompt>" </dev/null
+command -v omp >/dev/null || { echo "omp not found"; exit 1; }
+perl -e 'alarm 600; exec @ARGV' omp -p --model opencode-go/<model-from-table> --auto-approve --no-session --no-title --cwd "<WORKDIR>" "<prompt>" </dev/null; echo "EXIT=$?"
 ```
 
-- `PI_RW=write` is required: without it the user's rw-mode extension starts pi read-only (no bash/edit/write).
+- Check `command -v omp` once before the first call; if it fails, report BLOCKED with "omp not found" and do not retry other models.
+- `--auto-approve` is required: print mode has no one to approve bash/edit/write.
+- A non-zero `EXIT` or a `401`/`api_key_expired` line is a failed call; an expired key affects every model, so report BLOCKED with that line instead of switching to the fallback.
 - Always the `perl … alarm` wrapper and `</dev/null`: macOS has no `timeout`, and a pi call once hung 15+ min doing nothing. A call killed by the alarm counts as a failed call — retry once with a narrower prompt.
 
 - Always `--no-session`: each call starts with a fresh pi context.
